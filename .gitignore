@@ -1,0 +1,14 @@
+bin/
+tmp/
+dist/
+.env
+.env.*
+!.env.example
+coverage.out
+coverage.html
+*.test
+*.prof
+*.log
+.DS_Store
+.vscode/
+.idea/

@@ -1,0 +1,97 @@
+version: "3"
+
+dotenv: [".env"]
+
+tasks:
+  dev:
+    cmds:
+      - air
+
+  generate:
+    cmds:
+      - sqlc generate -f db/sqlc.yaml
+      - mkdir -p internal/gen/api
+      - oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+
+  lint:
+    cmds:
+      - golangci-lint run
+
+  fmt:
+    cmds:
+      - gofumpt -w .
+
+  test:
+    cmds:
+      - go test -race -shuffle=on ./...
+
+  test:unit:
+    cmds:
+      - go test -race -shuffle=on ./internal/...
+
+  test:int:
+    cmds:
+      - go test -race -shuffle=on ./tests/...
+
+  cover:
+    cmds:
+      - go test -race -coverprofile=coverage.out ./internal/modules/...
+      - go tool cover -func=coverage.out
+
+  up:
+    cmds:
+      - docker compose -f deploy/docker-compose.yml up -d
+
+  down:
+    cmds:
+      - docker compose -f deploy/docker-compose.yml down
+
+  migrate:up:
+    cmds:
+      - go run ./cmd/cli migrate up
+
+  migrate:down:
+    cmds:
+      - go run ./cmd/cli migrate down
+
+  migrate:status:
+    cmds:
+      - go run ./cmd/cli migrate status
+
+  migrate:create:
+    cmds:
+      - goose -dir db/migrations create {{.CLI_ARGS}} sql
+
+  seed:
+    cmds:
+      - go run ./cmd/cli seed
+
+  vuln:
+    cmds:
+      - govulncheck ./...
+
+  openapi:lint:
+    cmds:
+      - test -s api/openapi.yaml
+
+  build:
+    cmds:
+      - CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/api ./cmd/api
+      - CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/worker ./cmd/worker
+      - CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o bin/cli ./cmd/cli
+
+  docker:
+    cmds:
+      - docker build -f deploy/Dockerfile -t tulpar-bg:latest .
+
+  module:create:
+    cmds:
+      - go run ./tools/modulegen {{.CLI_ARGS}}
+
+  ci:
+    cmds:
+      - task: generate
+      - task: lint
+      - task: test
+      - task: vuln
+      - task: build

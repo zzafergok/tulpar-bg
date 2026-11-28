@@ -1,0 +1,110 @@
+version: "2"
+
+run:
+  timeout: 5m
+
+linters:
+  default: none
+  enable:
+    - bodyclose
+    - contextcheck
+    - depguard
+    - errcheck
+    - errorlint
+    - exhaustive
+    - forbidigo
+    - gocritic
+    - gosec
+    - govet
+    - nilerr
+    - noctx
+    - revive
+    - rowserrcheck
+    - sqlclosecheck
+    - staticcheck
+    - unparam
+    - unused
+    - wrapcheck
+
+  settings:
+    depguard:
+      rules:
+        platform-no-modules:
+          files:
+            - "**/internal/platform/**"
+          deny:
+            - pkg: "github.com/tulpar/tulpar-bg/internal/modules/"
+              desc: "platform must not import internal/modules"
+            - pkg: "github.com/tulpar/tulpar-bg/internal/http"
+              desc: "platform must not import internal/http"
+        no-gen-db-in-service-or-http:
+          files:
+            - "**/internal/modules/*/service.go"
+            - "**/internal/modules/*/handler.go"
+            - "**/internal/modules/*/model.go"
+            - "**/internal/modules/*/mapper.go"
+            - "**/internal/modules/*/jobs.go"
+            - "**/internal/http/**"
+            - "**/internal/shared/**"
+          deny:
+            - pkg: "github.com/tulpar/tulpar-bg/internal/gen/db"
+              desc: "internal/gen/db may only be imported by repository.go, platform/database, platform/queue, and internal/app"
+        module-isolation-auth:
+          files:
+            - "**/internal/modules/user/**"
+          deny:
+            - pkg: "github.com/tulpar/tulpar-bg/internal/modules/auth"
+              desc: "modules/user must not import modules/auth internals"
+        module-isolation-user:
+          files:
+            - "**/internal/modules/auth/**"
+          deny:
+            - pkg: "github.com/tulpar/tulpar-bg/internal/modules/audit"
+              desc: "modules must stay isolated"
+    forbidigo:
+      forbid:
+        - pattern: "^fmt\\.Print.*$"
+        - pattern: "^log\\.Fatal.*$"
+        - pattern: "^os\\.Exit$"
+        - pattern: "^panic$"
+      analyze-types: true
+    wrapcheck:
+      ignore-package-globs:
+        - "github.com/tulpar/tulpar-bg/internal/shared/errs"
+        - "github.com/tulpar/tulpar-bg/internal/modules/*"
+        - "github.com/tulpar/tulpar-bg/internal/gen/*"
+        - "github.com/tulpar/tulpar-bg/internal/platform/database"
+
+  exclusions:
+    generated: lax
+    rules:
+      - path: "_test\\.go$"
+        linters:
+          - forbidigo
+          - wrapcheck
+          - noctx
+          - bodyclose
+          - gosec
+      - path: "(cmd|tools)/"
+        linters:
+          - forbidigo
+      - path: "internal/gen/"
+        linters:
+          - wrapcheck
+          - revive
+          - gocritic
+          - errorlint
+          - exhaustive
+          - unused
+          - staticcheck
+          - unparam
+          - errcheck
+
+formatters:
+  enable:
+    - gofumpt
+    - goimports
+  settings:
+    goimports:
+      local-prefixes:
+        - github.com/tulpar/tulpar-bg

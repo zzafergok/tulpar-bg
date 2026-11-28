@@ -1,0 +1,84 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: tulpar
+          POSTGRES_PASSWORD: tulpar
+          POSTGRES_DB: tulpar_bg_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      DB_URL: postgresql://tulpar:tulpar@127.0.0.1:5432/tulpar_bg_test?sslmode=disable
+      REDIS_URL: redis://127.0.0.1:6379/0
+      JWT_ACCESS_SECRET: ci-access-secret-key-minimum-32-chars!!
+      JWT_REFRESH_SECRET: ci-refresh-secret-key-minimum-32-chars!
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+          cache: true
+
+      - name: Install codegen & security tools
+        run: |
+          go install github.com/sqlc-dev/sqlc/cmd/sqlc@latest
+          go install github.com/oapi-codegen/oapi-codegen/v2/cmd/oapi-codegen@latest
+          go install mvdan.cc/gofumpt@latest
+          go install golang.org/x/vuln/cmd/govulncheck@latest
+
+      - name: Verify generated code is up to date
+        run: |
+          sqlc generate -f db/sqlc.yaml
+          oapi-codegen -config api/oapi-codegen.yaml api/openapi.yaml
+          git diff --exit-code internal/gen/
+
+      - name: Check formatting (gofumpt)
+        run: test -z "$(gofumpt -l .)"
+
+      - name: Run golangci-lint v2
+        uses: golangci/golangci-lint-action@v7
+        with:
+          version: latest
+
+      - name: Run tests with race detector and shuffle
+        run: go test -race -shuffle=on -v ./...
+
+      - name: Enforce coverage threshold on domain modules
+        run: |
+          go test -race -coverprofile=coverage.out ./internal/modules/...
+          cov=$(go tool cover -func=coverage.out | awk '/^total:/ {gsub("%","",$3); print $3}')
+          echo "Modules coverage: ${cov}%"
+          awk "BEGIN {exit !($cov >= 70.0)}"
+
+      - name: Run govulncheck
+        run: govulncheck ./...
+
+      - name: Build binaries
+        run: go build ./...
