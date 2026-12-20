@@ -1,9 +1,10 @@
 name: Vulnerability Scan
 
 on:
-  schedule:
-    - cron: "0 4 * * *"
   workflow_dispatch:
+  # Auto-triggers disabled in template repo; uncomment as needed in generated projects:
+  # schedule:
+  #   - cron: "0 4 * * *"
 
 jobs:
   govulncheck:
